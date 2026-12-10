@@ -9,6 +9,8 @@
 * 20230330                  Ravina Kurkure           Add and Update for MMS480PF
 * 20230425                  Ravina Kurkure          Added Function Javadoc Comments,added new fields CTQT, RGDT, RGTM, CHID, CHNO, LMDT
 * 20230506                  Ravina Kurkure          Changed the table to MITTRA to get data
+* 20230512                  Ravina Kurkure          added Transaction Type to get it from MHDISH
+* 20230512                  Ravina Kurkure          Changed the logic for RORC 5 transactionType 
 */
 import java.time.LocalDate
 import java.time.LocalTime
@@ -78,17 +80,32 @@ public class OutputProcessExtension extends ExtendM3Trigger {
   boolean createEXTCUSRecord(HashMap<String,Object> fieldMap){
      orderNumber_MMS480PF =fieldMap.get("OQRIDN")
      orderCategory_MMS480PF = fieldMap.get("OQRORC") as int
-     if(orderCategory_MMS480PF == 3 ){
-       transType_MMS480PF = 31
-     }else  if(orderCategory_MMS480PF == 4 ){
-       transType_MMS480PF = 41
-     }else if(orderCategory_MMS480PF == 5 ){
-       transType_MMS480PF = 51
-     }
      warehouse_MMS480PF = fieldMap.get("OQWHLO")
      deliveryNumber_MMS480PF = fieldMap.get("OQDLIX") as long
      deprecateItemEXTCUS()
-     getDatafromMITTRA()
+     if(orderCategory_MMS480PF == 3 ){
+       transType_MMS480PF = 31
+       getDatafromMITTRA(transType_MMS480PF)
+     }else  if(orderCategory_MMS480PF == 4 ){
+       transType_MMS480PF = 41
+       getDatafromMITTRA(transType_MMS480PF)
+     }else if(orderCategory_MMS480PF == 5 ){
+       transType_MMS480PF = 52
+       getDatafromMITTRA(transType_MMS480PF)
+       
+          if(newItemNumber_MMS480PF.equals("")){
+            transType_MMS480PF = 51
+            getDatafromMITTRA(transType_MMS480PF)
+            
+              if(newItemNumber_MMS480PF.equals("")){
+                transType_MMS480PF = 50
+                getDatafromMITTRA(transType_MMS480PF)
+              
+              }
+          }
+       
+     }
+     
   }
   
   /**
@@ -114,7 +131,7 @@ public class OutputProcessExtension extends ExtendM3Trigger {
    * getDatafromMITTRA - get all the required fields to be added in Table from MITTRA Get per LINE, ITEM AND LOTNumber
    * @return
    */
-  void getDatafromMITTRA() {
+  void getDatafromMITTRA(transType_MMS480PF) {
         currentCompany = (Integer)program.getLDAZD().CONO
         DBAction query = database.table("MITTRA").index("30").selection("MTCONO","MTTTYP","MTRIDN","MTRIDL","MTRIDX","MTRIDI","MTITNO","MTBANO","MTTRQT","MTCAWE").build()
         DBContainer container = query.getContainer()
@@ -122,7 +139,6 @@ public class OutputProcessExtension extends ExtendM3Trigger {
         container.set("MTTTYP", transType_MMS480PF)
         container.set("MTRIDN",orderNumber_MMS480PF)
         query.readAll(container, 3, releasedItemProcessorMITTRA)
-        
   }
  
 
@@ -132,9 +148,15 @@ public class OutputProcessExtension extends ExtendM3Trigger {
     newItemNumber_MMS480PF = container.get("MTITNO")
     newLotNumber_MMS480PF = container.get("MTBANO")
     newdeliveredQty_MMS480PF = container.get("MTTRQT") as double
-    newdeliveredQty_MMS480PF = newdeliveredQty_MMS480PF * -1
+    if(newdeliveredQty_MMS480PF < 0)
+    {
+      newdeliveredQty_MMS480PF = newdeliveredQty_MMS480PF * -1
+    }
     newcatchWeight_MMS480PF = container.get("MTCAWE") as double
-    newcatchWeight_MMS480PF = newcatchWeight_MMS480PF * -1
+     if(newcatchWeight_MMS480PF < 0)
+    {
+      newcatchWeight_MMS480PF = newcatchWeight_MMS480PF * -1
+    }
     long deliveryNo_MMS480PF = container.get("MTRIDI") as long
     if(deliveryNumber_MMS480PF == deliveryNo_MMS480PF){
       if(newlineNo_MMS480PF.equals(oldlineNo_MMS480PF)&& newRIDX_MMS480PF.equals(oldRIDX_MMS480PF) && newItemNumber_MMS480PF.equals(oldItemNumber_MMS480PF) && newLotNumber_MMS480PF.equals(oldLotNumber_MMS480PF)){
